@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Envoi vers Garmin Connect par sa propre page d'import, dans une vue web de l'app.
 // La connexion se fait sur la page de Garmin : l'app ne lit et ne garde ni l'e-mail ni le mot de passe.
 import AppKit

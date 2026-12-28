@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Essai de l'envoi dans une vraie vue web, contre tests/faux_garmin.py. Ne contacte jamais Garmin.
 import AppKit
 let base = CommandLine.arguments[1]

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Fichier FIT « weight » (format public de Garmin) et suivi des mesures déjà envoyées. Calculs purs, sans réseau.
 import Foundation
 

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Réponse au code PIN d'après WiimotePair, Copyright 2024 Dolphin Emulator Project (GPL-2.0-or-later).
+// https://github.com/dolphin-emu/WiimotePair
 // La planche demande un code PIN fait des 6 octets de l'adresse Bluetooth du Mac, à l'envers. L'API publique
 // (replyPINCode:) abîme les octets non-ASCII : on passe par les méthodes internes d'IOBluetooth, vérifiées à l'exécution.
 #import "Pairing.h"

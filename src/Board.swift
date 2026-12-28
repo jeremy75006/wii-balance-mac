@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Liaison avec la planche, vue par macOS comme une manette (IOKit HID).
 import Foundation
 import IOKit.hid

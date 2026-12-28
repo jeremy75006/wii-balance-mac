@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 #import <Foundation/Foundation.h>
 NS_ASSUME_NONNULL_BEGIN
 /// Appaire une Wii Balance Board dont on vient de presser le bouton rouge SYNC.

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
 // Calculs purs : décodage de la planche, détection d'une pesée stable, enregistrement. Aucun accès au Bluetooth.
 import Foundation
 
