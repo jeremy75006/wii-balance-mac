@@ -3,12 +3,19 @@
 set -e
 cd "${0:A:h}"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-swiftc -O src/Core.swift src/Fit.swift tests/main.swift -o $T/tests & A=$!
-clang -c -O2 -fobjc-arc src/Pairing.m -o $T/Pairing.o
+swiftc -O src/Core.swift src/Fit.swift tests/main.swift -o $T/tests &
 APP=$T/Balance.app; mkdir -p $APP/Contents/MacOS
-swiftc -O -parse-as-library -import-objc-header src/Pairing.h src/Core.swift src/Fit.swift src/Board.swift src/Garmin.swift src/App.swift $T/Pairing.o \
-  -framework IOBluetooth -framework IOKit -o $APP/Contents/MacOS/Balance
-wait $A; $T/tests
+# ARCHS="arm64 x86_64" ./construire.sh : app pour tous les Mac, à distribuer.
+A=(${=ARCHS:-$(uname -m)})
+for a in $A; do
+  ( clang -c -O2 -fobjc-arc -target $a-apple-macos14.0 src/Pairing.m -o $T/Pairing-$a.o
+    swiftc -O -parse-as-library -target $a-apple-macos14.0 -module-name Balance -import-objc-header src/Pairing.h \
+      src/Core.swift src/Fit.swift src/Board.swift src/Garmin.swift src/App.swift $T/Pairing-$a.o \
+      -framework IOBluetooth -framework IOKit -o $T/Balance-$a ) &
+done
+wait
+lipo -create $T/Balance-${^A} -output $APP/Contents/MacOS/Balance
+$T/tests
 cat > $APP/Contents/Info.plist <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

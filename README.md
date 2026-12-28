@@ -18,15 +18,23 @@ Balance is an alternative to the existing Wii Balance Board software for the Mac
 
 ## Install
 
+1. Download **Balance-1.0.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
+2. Move **Balance** to your Applications folder and open it. macOS blocks it the first time, because the app is not notarized by Apple.
+3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
+4. Allow Bluetooth access when asked.
+5. Click **Appairer la planche** ("Pair the board"), then press the red SYNC button under the board's battery cover. After that, the board's front button is enough.
+
+The app's interface and the code comments are currently in French.
+
+### Build it yourself
+
 You need Apple's command line tools (`xcode-select --install`). Xcode is not required.
 
     git clone https://github.com/jeremy75006/wii-balance-mac.git
     cd wii-balance-mac
     ./construire.sh && open Balance.app
 
-`construire.sh` ("build") runs the tests, then builds the app. Click **Appairer la planche** ("Pair the board"), then press the red SYNC button under the board's battery cover. After that, the board's front button is enough.
-
-The app's interface and the code comments are currently in French.
+`construire.sh` ("build") runs the tests, then builds the app.
 
 ## Features
 
