@@ -151,15 +151,19 @@ import SwiftUI
 /// Reçoit la souris sur l'écran à chiffres : survol même si une autre app est active, clic, et glisser pour déplacer la fenêtre.
 struct Grip: NSViewRepresentable {
     let shutter: Shutter, label: String
+    /// Avec une action, le clic la déclenche au lieu d'ouvrir ou de replier : c'est le cas de l'unité.
+    var tip: String?, action: (() -> Void)?
     func makeNSView(context: Context) -> Pad { let v = Pad(); v.shutter = shutter; return v }
     func updateNSView(_ v: Pad, context: Context) {
+        v.action = action; v.toolTip = tip
         v.setAccessibilityLabel(label)
-        v.setAccessibilityHelp(shutter.mode == .pinned ? "Replie la fenêtre" : "Garde la fenêtre ouverte")
+        v.setAccessibilityHelp(tip ?? (shutter.mode == .pinned ? "Folds the window" : "Keeps the window open"))
     }
 
     final class Pad: NSView {
         weak var shutter: Shutter?
-        private var start: NSPoint?, origin = NSPoint.zero, dragged = false
+        var action: (() -> Void)?
+        private var start: NSPoint?, origin = NSPoint.zero, dragged = false, monitor: Any?, taken = false
 
         override init(frame: NSRect) {
             super.init(frame: frame)
@@ -174,6 +178,31 @@ struct Grip: NSViewRepresentable {
             // Après SwiftUI, qui finit de régler la fenêtre dans le même tour de boucle.
             DispatchQueue.main.async { [weak self] in if let self, let w = self.window { self.shutter?.attach(w) } }
         }
+        override func resetCursorRects() { if action != nil { addCursorRect(bounds, cursor: .pointingHand) } }
+
+        /// Tout en haut de l'écran, la barre de titre invisible avale un clic sur deux : on le prend avant elle, sauf sur les boutons de fenêtre.
+        override func viewWillMove(toWindow w: NSWindow?) {
+            super.viewWillMove(toWindow: w)
+            if let m = monitor { NSEvent.removeMonitor(m); monitor = nil }
+            guard w != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] e in
+                MainActor.assumeIsolated { self?.take(e) ?? false } ? nil : e
+            }
+        }
+        private func take(_ e: NSEvent) -> Bool {
+            guard let w = window, e.window === w else { return false }
+            switch e.type {
+            case .leftMouseDown:
+                let p = e.locationInWindow
+                let onButton = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.standardWindowButton($0) }
+                    .contains { !$0.isHidden && $0.convert($0.bounds, to: nil).insetBy(dx: -3, dy: -3).contains(p) }
+                taken = w.attachedSheet == nil && p.y > w.frame.height - 40 && !onButton && convert(bounds, to: nil).contains(p)
+                if taken { w.makeKeyAndOrderFront(nil); mouseDown(with: e) }
+                return taken
+            case .leftMouseDragged: if taken { mouseDragged(with: e) }; return taken
+            default: defer { taken = false }; if taken { mouseUp(with: e) }; return taken
+            }
+        }
         override func mouseEntered(with e: NSEvent) { shutter?.hovered() }
         override func mouseMoved(with e: NSEvent) { shutter?.hovered() }
         override func mouseDown(with e: NSEvent) { start = shutter?.pointer(); origin = window?.frame.origin ?? .zero; dragged = false }
@@ -186,8 +215,9 @@ struct Grip: NSViewRepresentable {
         override func mouseUp(with e: NSEvent) {
             guard start != nil else { return }
             start = nil
-            if dragged { shutter?.moved() } else { shutter?.clicked() }
+            if dragged { shutter?.moved() } else { press() }
         }
-        override func accessibilityPerformPress() -> Bool { shutter?.clicked(); return true }
+        override func accessibilityPerformPress() -> Bool { press(); return true }
+        private func press() { if let action { action() } else { shutter?.clicked() } }
     }
 }

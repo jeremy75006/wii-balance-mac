@@ -37,16 +37,16 @@ static NSString *const kBoard = @"Nintendo RVL-WBC";
 - (void)startWithStatus:(void (^)(NSString *))status done:(void (^)(NSString *_Nullable))done {
     _status = status; _done = done; _asked = [NSMutableSet set];
     IOBluetoothHostController *host = IOBluetoothHostController.defaultController;
-    if (!host || host.powerState != kBluetoothHCIPowerStateON) { [self finish:@"Le Bluetooth du Mac est éteint, ou l'accès au Bluetooth est refusé à Balance (Réglages > Confidentialité et sécurité > Bluetooth)."]; return; }
+    if (!host || host.powerState != kBluetoothHCIPowerStateON) { [self finish:@"Bluetooth is off on this Mac, or Balance is not allowed to use it (System Settings > Privacy & Security > Bluetooth)."]; return; }
     _inquiry = [IOBluetoothDeviceInquiry inquiryWithDelegate:self];
     _inquiry.searchType = kIOBluetoothDeviceSearchClassic;
     _inquiry.inquiryLength = 30;
     _inquiry.updateNewDeviceNames = YES;
     IOReturn r = [_inquiry start];
-    if (r != kIOReturnSuccess) { [self finish:[NSString stringWithFormat:@"La recherche Bluetooth n'a pas démarré (erreur 0x%x).", r]]; return; }
-    _status(@"Recherche de la planche…");
+    if (r != kIOReturnSuccess) { [self finish:[NSString stringWithFormat:@"The Bluetooth search did not start (error 0x%x).", r]]; return; }
+    _status(@"Searching for the board…");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 35 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        if (!self->_device) [self finish:@"Planche introuvable. Presse le bouton rouge SYNC (sous le cache des piles) juste après avoir lancé la recherche, et vérifie les piles."];
+        if (!self->_device) [self finish:@"Board not found. Press the red SYNC button (under the battery cover) right after starting the search, and check the batteries."];
     });
 }
 
@@ -75,7 +75,7 @@ static NSString *const kBoard = @"Nintendo RVL-WBC";
 - (void)pairWith:(IOBluetoothDevice *)d {
     _device = d;
     [_inquiry stop];
-    _status(@"Planche trouvée, appairage…");
+    _status(@"Board found, pairing…");
     double wait = 0.3;
     if (d.isPaired && [d respondsToSelector:@selector(remove)]) { [d remove]; wait = 1.5; }   // ancien appairage de cette planche
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(wait * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -83,16 +83,16 @@ static NSString *const kBoard = @"Nintendo RVL-WBC";
         self->_pair.delegate = self;
         if ([self->_pair respondsToSelector:@selector(setUserDefinedPincode:)]) [self->_pair setUserDefinedPincode:YES];
         IOReturn r = [self->_pair start];
-        if (r != kIOReturnSuccess) [self finish:[NSString stringWithFormat:@"L'appairage n'a pas démarré (erreur 0x%x). Réessaie.", r]];
+        if (r != kIOReturnSuccess) [self finish:[NSString stringWithFormat:@"Pairing did not start (error 0x%x). Try again.", r]];
     });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        if (!self->_over) { [self->_pair stop]; [self finish:@"L'appairage a pris trop de temps. Presse de nouveau SYNC et réessaie."]; }
+        if (!self->_over) { [self->_pair stop]; [self finish:@"Pairing took too long. Press SYNC again and retry."]; }
     });
 }
 
 - (void)devicePairingPINCodeRequest:(id)sender {
     BluetoothDeviceAddress host;
-    if (IOBluetoothNSStringToDeviceAddress(IOBluetoothHostController.defaultController.addressAsString, &host) != kIOReturnSuccess) { [self finish:@"Adresse Bluetooth du Mac illisible."]; return; }
+    if (IOBluetoothNSStringToDeviceAddress(IOBluetoothHostController.defaultController.addressAsString, &host) != kIOReturnSuccess) { [self finish:@"The Mac's Bluetooth address cannot be read."]; return; }
     BluetoothPINCode pin = {0};
     for (int i = 0; i < 6; i++) pin.data[i] = host.data[5 - i];
     Class c = NSClassFromString(@"IOBluetoothCoreBluetoothCoordinator");
@@ -108,8 +108,8 @@ static NSString *const kBoard = @"Nintendo RVL-WBC";
 }
 - (void)devicePairingUserConfirmationRequest:(id)sender numericValue:(BluetoothNumericValue)n { [_pair replyUserConfirmation:NO]; }
 - (void)devicePairingFinished:(id)sender error:(IOReturn)e {
-    if (e != kIOReturnSuccess) { [self finish:[NSString stringWithFormat:@"macOS a refusé l'appairage (erreur 0x%x). Presse de nouveau SYNC et réessaie.", e]]; return; }
-    _status(@"Appairée, connexion…");
+    if (e != kIOReturnSuccess) { [self finish:[NSString stringWithFormat:@"macOS refused the pairing (error 0x%x). Press SYNC again and retry.", e]]; return; }
+    _status(@"Paired, connecting…");
     IOBluetoothDevice *d = _device;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         if (!d.isConnected) [d openConnection:nil];

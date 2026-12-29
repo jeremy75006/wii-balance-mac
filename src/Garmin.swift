@@ -29,7 +29,7 @@ import WebKit
                 case "ready":
                     busy = false
                     do { try enable(); state = .idle }
-                    catch { state = .failed("Connexion non enregistrée : \(error.localizedDescription)"); return }
+                    catch { state = .failed("Connection not saved: \(error.localizedDescription)"); return }
                     window?.orderOut(nil); flush(); return
                 case "other":                       // connecté, mais arrivé sur une autre page de Garmin Connect
                     away += 1
@@ -84,21 +84,21 @@ import WebKit
             case "login": login += 1; if login >= 15 { return .login }   // laisse à Garmin le temps de rouvrir la session seul
             default: login = 0
             }
-            if waited >= 45 { return .failed("La page d'import de Garmin ne répond pas") }
+            if waited >= 45 { return .failed("Garmin's import page is not responding") }
         }
         let name = "balance-\(Ledger.key(list.last!)).fit"
         var text: String?
         do {
             text = try await v.callAsyncJavaScript(Self.upload, arguments: ["data": Fit.weights(list).base64EncodedString(), "name": name, "unit": patience * 1000], contentWorld: .page) as? String
-        } catch { return .failed("L'envoi a été interrompu") }
-        guard let text, let r = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return .failed("Réponse de Garmin illisible") }
-        guard let status = r["status"] as? Int else { return .failed(r["error"] as? String ?? "Garmin n'a pas répondu") }
+        } catch { return .failed("Sending was interrupted") }
+        guard let text, let r = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any] else { return .failed("Garmin's response cannot be read") }
+        guard let status = r["status"] as? Int else { return .failed(r["error"] as? String ?? "Garmin did not respond") }
         if status == 401 || status == 403 { return .login }
         switch Reply(status: status, body: r["body"] as? String ?? "") {
         case .refused(let why): return .failed(why)
         case .accepted:
             do { try change { $0.sent.formUnion(list.map(Ledger.key)) }; return .idle }
-            catch { return .failed("Envoyé, mais le suivi n'a pas pu être enregistré : \(error.localizedDescription)") }
+            catch { return .failed("Sent, but the sending record could not be saved: \(error.localizedDescription)") }
         }
     }
 
@@ -151,7 +151,7 @@ import WebKit
     const before = new Set(usable());
     window.__balance = null;
     const input = document.querySelector('input[type=file]');
-    if (!input) return JSON.stringify({ error: "La page d'import de Garmin a changé" });
+    if (!input) return JSON.stringify({ error: "Garmin's import page has changed" });
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const box = new DataTransfer();
     box.items.add(new File([bytes], name, { type: 'application/octet-stream' }));
@@ -165,8 +165,8 @@ import WebKit
       const b = all.find(b => !before.has(b)) || (i > 5 ? all[0] : null);
       if (b) { b.click(); pressed = true; }
     }
-    if (!pressed && !window.__balance) return JSON.stringify({ error: "Bouton d'import introuvable sur la page de Garmin" });
+    if (!pressed && !window.__balance) return JSON.stringify({ error: "Import button not found on Garmin's page" });
     for (let i = 0; i < 60 && !window.__balance; i++) await wait(0.5);
-    return JSON.stringify(window.__balance || { error: "Garmin n'a pas confirmé la réception" });
+    return JSON.stringify(window.__balance || { error: "Garmin did not confirm the upload" });
     """
 }

@@ -18,13 +18,13 @@ Balance is an alternative to the existing Wii Balance Board software for the Mac
 
 ## Install
 
-1. Download **Balance-1.2.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
+1. Download **Balance-1.3.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
 2. Move **Balance** to your Applications folder and open it. macOS blocks it the first time, because the app is not notarized by Apple.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
 4. Allow Bluetooth access when asked.
-5. Click **Appairer la planche** ("Pair the board"), then press the red SYNC button under the board's battery cover. After that, the board's front button is enough.
+5. Click **Pair the board**, then press the red SYNC button under the board's battery cover. After that, the board's front button is enough.
 
-The app's interface and the code comments are currently in French.
+The app is in English. The code comments are currently in French.
 
 ### Build it yourself
 
@@ -41,6 +41,7 @@ You need Apple's command line tools (`xcode-select --install`). Xcode is not req
 - Automatic weighing: the weight is saved once you stand still, and the zero is set automatically.
 - Uses the factory calibration stored in the board, with temperature correction.
 - The window is just a large seven-segment display, like a bathroom scale. Hover over it to unfold the rest, click the display to keep the window open, click again to fold it back. Drag the display to move it.
+- Kilograms or pounds: click **kg** on the display to switch. The CSV file and the services always receive kilograms.
 - History with a 7-day trend, over 1 month, 3 months, 1 year or everything.
 - Asks for confirmation when a weight is far from the previous one.
 - Turns the board off after 3 minutes without use, to save its batteries.
@@ -51,7 +52,7 @@ This is not a medical device.
 
 ## Sending your weight to other services (optional)
 
-Pick a service in the **Envoyer vers** ("Send to") menu, then click **Connecter** ("Connect"). You can connect several services. New measurements are then sent automatically to each of them.
+Pick a service in the **Send to** menu, then click **Connect**. You can connect several services. New measurements are then sent automatically to each of them.
 
 | Service | How to connect | What is sent |
 | --- | --- | --- |
@@ -67,7 +68,7 @@ Pick a service in the **Envoyer vers** ("Send to") menu, then click **Connecter*
 
 - Strava, Wahoo and Google need an application of your own because their secret codes cannot be published in open source code. The app explains the steps.
 - While your Google project is in "Testing" mode, Google asks you to sign in again every 7 days.
-- Keys and tokens are stored in the macOS keychain and only sent to the service they belong to. **Déconnecter** ("Disconnect") erases them from your Mac. You can also revoke the access in the service's own settings.
+- Keys and tokens are stored in the macOS keychain and only sent to the service they belong to. **Disconnect** erases them from your Mac. You can also revoke the access in the service's own settings.
 - A measurement is marked as sent only once the service confirms it. Otherwise it stays on your Mac and is sent later.
 - Deleting a measurement in Balance does not delete it from the services.
 
@@ -75,7 +76,7 @@ Pick a service in the **Envoyer vers** ("Send to") menu, then click **Connecter*
 
 ### About Garmin
 
-- Balance puts a FIT file into Garmin Connect's import page, inside its own web view. It does not read or store your email or password. The session lives in the app's cookies, which **Déconnecter** clears.
+- Balance puts a FIT file into Garmin Connect's import page, inside its own web view. It does not read or store your email or password. The session lives in the app's cookies, which **Disconnect** clears.
 - This is not an official Garmin integration. It may stop working if the page changes. Check that Garmin's terms allow this use for you.
 
 ## Code
@@ -94,6 +95,7 @@ Pick a service in the **Envoyer vers** ("Send to") menu, then click **Connecter*
 | `src/Digits.swift` | Seven-segment display |
 | `src/Shutter.swift` | Window that unfolds on hover and stays open on click |
 | `src/App.swift` | Window |
+| `icone/icone.swift` | Draws the app icon |
 
 `./tests/envoi.sh` tests the Garmin upload and `./tests/connexions.sh` the other services, against fake local servers (needs `python3`). `./tests/fenetre.sh` tests hovering and clicking on a real window, with a simulated mouse.
 

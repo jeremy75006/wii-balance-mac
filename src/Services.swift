@@ -16,7 +16,7 @@ enum Service: String, CaseIterable, Identifiable {
         case .runalyze: "Runalyze"
         case .strava: "Strava"
         case .wahoo: "Wahoo"
-        case .withings: "Withings (fichier)"
+        case .withings: "Withings (file)"
         }
     }
     var access: Access {
@@ -45,11 +45,11 @@ enum Service: String, CaseIterable, Identifiable {
     var steps: [String] {
         switch self {
         case .garmin, .withings: []
-        case .intervals: ["Ouvre les réglages d'Intervals.icu, rubrique « Developer Settings ».", "Crée une clé API et colle-la ici."]
-        case .runalyze: ["Ouvre les réglages « Personal API » de Runalyze.", "Crée un jeton avec le droit « health_metrics_write » et colle-le ici."]
-        case .strava: ["Strava demande un abonnement payant pour cet accès.", "Ouvre la page API de Strava et crée ton application, avec « 127.0.0.1 » comme domaine de rappel.", "Colle ici son identifiant (Client ID) et son code secret (Client Secret)."]
-        case .wahoo: ["Ouvre le portail développeur de Wahoo et crée une application « Sandbox » avec les droits user_read et user_write.", "Adresse de rappel (Redirect URI) : \(OAuth.redirect)", "Colle ici son identifiant et son code secret."]
-        case .google: ["Suis le guide de Google : crée un projet et active « Google Health API ».", "Crée un identifiant OAuth de type « Application de bureau » et ajoute-toi aux utilisateurs de test.", "Colle ici l'identifiant client et le code secret.", "Tant que ton projet Google reste en mode « Test », il faudra te reconnecter tous les 7 jours."]
+        case .intervals: ["Open the Intervals.icu settings and go to “Developer Settings”.", "Create an API key and paste it here."]
+        case .runalyze: ["Open the “Personal API” settings in Runalyze.", "Create a token with the “health_metrics_write” permission and paste it here."]
+        case .strava: ["Strava requires a paid subscription for this access.", "Open Strava's API page and create your application, with “127.0.0.1” as the callback domain.", "Paste its Client ID and Client Secret here."]
+        case .wahoo: ["Open the Wahoo developer portal and create a “Sandbox” application with the user_read and user_write scopes.", "Redirect URI: \(OAuth.redirect)", "Paste its Client ID and Client Secret here."]
+        case .google: ["Follow Google's guide: create a project and enable the “Google Health API”.", "Create an OAuth client of type “Desktop app” and add yourself as a test user.", "Paste the Client ID and Client Secret here.", "While your Google project is in “Testing” mode, you will have to sign in again every 7 days."]
         }
     }
 }
@@ -174,14 +174,14 @@ extension Service {
     func problem(status: Int, body: Data) -> String? {
         if (200..<300).contains(status) {
             let j = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
-            return self == .google && j?["error"] != nil ? "\(name) a refusé la mesure" : nil
+            return self == .google && j?["error"] != nil ? "\(name) rejected the measurement" : nil
         }
         switch status {
-        case 402: return "\(name) demande un abonnement pour cet accès"
-        case 403: return self == .strava ? "Strava refuse l'accès : abonnement ou autorisation manquante" : "\(name) refuse l'accès : vérifie les droits donnés à Balance"
-        case 429: return "\(name) demande de patienter, nouvel essai plus tard"
-        case 500...: return "\(name) est en panne (erreur \(status))"
-        default: return "\(name) a répondu par l'erreur \(status)"
+        case 402: return "\(name) requires a subscription for this access"
+        case 403: return self == .strava ? "Strava denied access: subscription or permission missing" : "\(name) denied access: check the permissions given to Balance"
+        case 429: return "\(name) asks to wait, Balance will try again later"
+        case 500...: return "\(name) is having problems (error \(status))"
+        default: return "\(name) returned error \(status)"
         }
     }
 }

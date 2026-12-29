@@ -4,7 +4,8 @@ set -e
 cd "${0:A:h}"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 swiftc -O src/Core.swift src/Fit.swift src/Services.swift tests/main.swift -o $T/tests &
-APP=$T/Balance.app; mkdir -p $APP/Contents/MacOS
+APP=$T/Balance.app; mkdir -p $APP/Contents/MacOS $APP/Contents/Resources
+cp icone/Balance.icns $APP/Contents/Resources/
 # ARCHS="arm64 x86_64" ./construire.sh : app pour tous les Mac, à distribuer.
 A=(${=ARCHS:-$(uname -m)})
 for a in $A; do
@@ -24,11 +25,12 @@ cat > $APP/Contents/Info.plist <<'P'
 <key>CFBundleName</key><string>Balance</string>
 <key>CFBundleExecutable</key><string>Balance</string>
 <key>CFBundleIdentifier</key><string>local.balance</string>
+<key>CFBundleIconFile</key><string>Balance</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.2</string>
-<key>CFBundleDevelopmentRegion</key><string>fr</string>
+<key>CFBundleShortVersionString</key><string>1.3</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
-<key>NSBluetoothAlwaysUsageDescription</key><string>Balance se connecte à la Wii Balance Board pour lire ton poids.</string>
+<key>NSBluetoothAlwaysUsageDescription</key><string>Balance connects to the Wii Balance Board to read your weight.</string>
 </dict></plist>
 P
 codesign --force --sign - $APP

@@ -113,4 +113,6 @@ check(Service.google.problem(status: 200, body: Data(#"{"done":true,"error":{"co
 let many = (0..<600).map { Measure(date: t0 + Double($0) * day, kg: 70) }
 let files = Withings.files(many)
 check(files.count == 3 && files.allSatisfy { $0.split(separator: "\n").count <= 300 } && Withings.files([trio[0]], zone: paris) == ["Date,Weight\n2026-12-28 08:00:00,71.5\n"], "Withings : 300 lignes au plus par fichier")
+check(Unit.kg.text(71.54) == "71.5 kg" && Unit.lb.text(71.5) == "157.6 lb" && Unit.lb.text(500) == "1102.3 lb", "kilos et livres")
+check(Unit.lb.change(-1) == "−2.2 lb" && Unit.kg.change(0.3) == "+0.3 kg" && Unit.kg.change(0.01) == "0.0 kg" && Unit.lb.other == .kg, "écart avec son signe")
 print(failures == 0 ? "Tout passe." : "\(failures) échec(s)"); exit(failures == 0 ? 0 : 1)

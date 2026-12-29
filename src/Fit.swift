@@ -44,11 +44,11 @@ enum Reply: Equatable {
     /// Réponse du service d'import de Garmin. Un doublon veut dire que la mesure y est déjà.
     init(status: Int, body: String) {
         if status == 409 { self = .accepted; return }
-        guard (200..<300).contains(status) else { self = .refused("Garmin a répondu par l'erreur \(status)"); return }
+        guard (200..<300).contains(status) else { self = .refused("Garmin returned error \(status)"); return }
         let json = (try? JSONSerialization.jsonObject(with: Data(body.utf8))) as? [String: Any]
         let detail = json?["detailedImportResult"] as? [String: Any]
         let failures = detail?["failures"] as? [[String: Any]] ?? []
-        let texts = failures.flatMap { ($0["messages"] as? [[String: Any]] ?? [[:]]).map { $0["content"] as? String ?? "raison inconnue" } }
-        if let bad = texts.first(where: { !$0.lowercased().contains("duplicate") }) { self = .refused("Garmin a refusé le fichier : \(bad)") } else { self = .accepted }
+        let texts = failures.flatMap { ($0["messages"] as? [[String: Any]] ?? [[:]]).map { $0["content"] as? String ?? "unknown reason" } }
+        if let bad = texts.first(where: { !$0.lowercased().contains("duplicate") }) { self = .refused("Garmin rejected the file: \(bad)") } else { self = .accepted }
     }
 }

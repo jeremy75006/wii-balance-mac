@@ -19,7 +19,7 @@ struct Vault {
         let r = SecItemUpdate(query(s) as CFDictionary, [kSecValueData: d] as CFDictionary)
         guard r == errSecItemNotFound else { return r == errSecSuccess }
         var q = query(s)
-        q[kSecValueData] = d; q[kSecAttrLabel] = "Balance : \(s.name)"
+        q[kSecValueData] = d; q[kSecAttrLabel] = "Balance: \(s.name)"
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     })
     private static func query(_ s: Service) -> [CFString: Any] { [kSecClass: kSecClassGenericPassword, kSecAttrService: "local.balance", kSecAttrAccount: s.rawValue] }
@@ -44,7 +44,7 @@ struct Vault {
                 n.start(queue: .main)
                 n.receive(minimumIncompleteLength: 1, maximumLength: 16384) { d, _, _, _ in
                     let q = d.flatMap { OAuth.callback(String(decoding: $0, as: UTF8.self)) }, mine = q?["state"] == state
-                    let text = !mine ? "Page inconnue." : q?["code"] != nil ? "C'est fait. Tu peux fermer cette page et revenir dans Balance." : "Autorisation refusée. Tu peux fermer cette page."
+                    let text = !mine ? "Unknown page." : q?["code"] != nil ? "Done. You can close this page and go back to Balance." : "Access denied. You can close this page."
                     let page = "<!DOCTYPE html><meta charset=utf-8><title>Balance</title><p style='font:20px system-ui;margin:3em'>\(text)</p>"
                     let head = "HTTP/1.1 \(mine ? "200 OK" : "404 Not Found")\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(page.utf8.count)\r\nConnection: close\r\n\r\n"
                     n.send(content: Data((head + page).utf8), completion: .contentProcessed { _ in
@@ -86,8 +86,8 @@ struct Vault {
             switch r {
             case .failure(let e): state = .failed(e.text)
             case .success(let c):
-                guard keep(c) else { state = .failed("Le trousseau du Mac a refusé d'enregistrer l'accès"); return }
-                do { try enable(); state = .idle; flush() } catch { state = .failed("Connexion non enregistrée : \(error.localizedDescription)") }
+                guard keep(c) else { state = .failed("The Mac keychain refused to save the access"); return }
+                do { try enable(); state = .idle; flush() } catch { state = .failed("Connection not saved: \(error.localizedDescription)") }
             }
         }
     }
@@ -101,7 +101,7 @@ struct Vault {
 
     override func disconnect() {
         guard !busy else { return }
-        guard vault.save(service, nil) else { state = .failed("Le trousseau du Mac a refusé d'effacer l'accès"); return }
+        guard vault.save(service, nil) else { state = .failed("The Mac keychain refused to erase the access"); return }
         credential = nil
         do { try change { $0.enabled = false; $0.since = .distantFuture }; state = .off } catch { state = .failed(error.localizedDescription) }
     }
@@ -128,11 +128,11 @@ struct Vault {
         guard let (d, a) = try? await session.data(for: reroute(r)), let h = a as? HTTPURLResponse else { return nil }
         return (h.statusCode, d)
     }
-    private var offline: String { "\(service.name) ne répond pas" }
+    private var offline: String { "\(service.name) is not responding" }
 
     private func verify(_ c: Credential) async -> Result<Credential, Refusal> {
         guard let r = await call(service.check(c)) else { return .failure(Refusal(text: offline)) }
-        if r.status == 401 || r.status == 403 { return .failure(Refusal(text: "\(service.name) ne reconnaît pas cette clé")) }
+        if r.status == 401 || r.status == 403 { return .failure(Refusal(text: "\(service.name) does not recognize this key")) }
         return service.problem(status: r.status, body: r.body).map { .failure(Refusal(text: $0)) } ?? .success(c)
     }
 
@@ -140,19 +140,19 @@ struct Vault {
         let secret = OAuth.random(), verifier = OAuth.random(), cb = Callback()
         callback = cb
         let page = OAuth.authorize(service, client: c.client, state: secret, verifier: verifier)
-        guard let q = await cb.wait(state: secret, ready: { [browse] in browse(page) }) else { return .failure(Refusal(text: "Le retour du navigateur n'a pas pu être reçu (port \(OAuth.port))")) }
-        guard let code = q["code"], !code.isEmpty else { return .failure(Refusal(text: "\(service.name) n'a pas donné l'autorisation")) }
-        if service == .strava, let given = q["scope"], !given.contains("profile:write") { return .failure(Refusal(text: "Coche l'autorisation de modifier ton profil Strava")) }
+        guard let q = await cb.wait(state: secret, ready: { [browse] in browse(page) }) else { return .failure(Refusal(text: "The browser's reply could not be received (port \(OAuth.port))")) }
+        guard let code = q["code"], !code.isEmpty else { return .failure(Refusal(text: "\(service.name) did not grant access")) }
+        if service == .strava, let given = q["scope"], !given.contains("profile:write") { return .failure(Refusal(text: "Tick the permission to update your Strava profile")) }
         guard let r = await call(OAuth.token(service, c, code: code, verifier: verifier)) else { return .failure(Refusal(text: offline)) }
-        guard (200..<300).contains(r.status), let n = OAuth.read(r.body, into: c) else { return .failure(Refusal(text: "\(service.name) refuse cet identifiant ou ce code secret")) }
+        guard (200..<300).contains(r.status), let n = OAuth.read(r.body, into: c) else { return .failure(Refusal(text: "\(service.name) rejects this client ID or client secret")) }
         return .success(n)
     }
 
     private func renew(_ c: Credential) async -> LinkState? {
         guard let r = await call(OAuth.token(service, c)) else { return .failed(offline) }
         if (400..<500).contains(r.status), r.status != 429 { return .login }
-        guard (200..<300).contains(r.status), let n = OAuth.read(r.body, into: c) else { return .failed(service.problem(status: r.status, body: r.body) ?? "Réponse de \(service.name) illisible") }
-        return keep(n) ? nil : .failed("Le trousseau du Mac a refusé d'enregistrer l'accès")
+        guard (200..<300).contains(r.status), let n = OAuth.read(r.body, into: c) else { return .failed(service.problem(status: r.status, body: r.body) ?? "\(service.name)'s response cannot be read") }
+        return keep(n) ? nil : .failed("The Mac keychain refused to save the access")
     }
 
     private func send(_ list: [Measure]) async -> LinkState {
@@ -167,7 +167,7 @@ struct Vault {
             if let why = service.problem(status: r.status, body: r.body) { return .failed(why) }
             // Noté après chaque réponse : une panne au milieu ne renvoie pas ce qui est déjà arrivé.
             do { try change { $0.sent.formUnion(d.covers.map(Ledger.key)) } }
-            catch { return .failed("Envoyé, mais le suivi n'a pas pu être enregistré : \(error.localizedDescription)") }
+            catch { return .failed("Sent, but the sending record could not be saved: \(error.localizedDescription)") }
         }
         return .idle
     }
@@ -192,7 +192,7 @@ struct Vault {
             try change { $0.sent.formUnion(list.map(Ledger.key)) }
             state = .off
             NSWorkspace.shared.activateFileViewerSelecting(made)
-        } catch { state = .failed("Fichier non créé : \(error.localizedDescription)") }
+        } catch { state = .failed("File not created: \(error.localizedDescription)") }
     }
 }
 

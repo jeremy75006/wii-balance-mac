@@ -19,7 +19,7 @@ enum LinkState: Equatable { case off, connecting, idle, sending, login, failed(S
             do {
                 ledger = try JSONDecoder().decode(Ledger.self, from: Data(contentsOf: file))
                 state = ledger.enabled ? .idle : .off
-            } catch { state = .failed("Suivi des envois illisible (\(file.lastPathComponent)). Reconnecte \(service.name).") }
+            } catch { state = .failed("The sending record cannot be read (\(file.lastPathComponent)). Reconnect \(service.name).") }
         }
         retry = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { if let self, case .failed = self.state { self.flush() } }

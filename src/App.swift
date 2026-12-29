@@ -30,7 +30,7 @@ let demo = CommandLine.arguments.contains("--demo")
 
     init() {
         if demo { try? FileManager.default.removeItem(at: Self.file) }
-        do { store = try Store(file: Self.file) } catch { message = "\(error.localizedDescription). Corrige le fichier puis relance Balance : rien ne sera enregistré d'ici là." }
+        do { store = try Store(file: Self.file) } catch { message = "\(error.localizedDescription). Fix the file, then reopen Balance: nothing will be saved until then." }
         if demo { fillDemo() }
         measures = store?.all ?? []
         let folder = demo ? FileManager.default.temporaryDirectory.appendingPathComponent("balance-demo-\(UUID())") : Self.file.deletingLastPathComponent()
@@ -73,25 +73,25 @@ let demo = CommandLine.arguments.contains("--demo")
     func save(_ m: Measure) {
         doubtful = nil
         guard let store else { return }
-        do { try store.add(m); measures = store.all; justSaved = m; hub.flush() } catch { message = "Mesure non enregistrée : \(error.localizedDescription)" }
+        do { try store.add(m); measures = store.all; justSaved = m; hub.flush() } catch { message = "Measurement not saved: \(error.localizedDescription)" }
     }
     func remove(_ m: Measure) {
-        do { try store?.remove(m); measures = store?.all ?? []; if justSaved == m { justSaved = nil } } catch { message = "Suppression impossible : \(error.localizedDescription)" }
+        do { try store?.remove(m); measures = store?.all ?? []; if justSaved == m { justSaved = nil } } catch { message = "Could not delete: \(error.localizedDescription)" }
     }
     func tare() { weigher.requestTare() }
 
     func pair() {
-        message = nil; pairing = "Presse maintenant le bouton rouge SYNC, sous le cache des piles."
+        message = nil; pairing = "Now press the red SYNC button, under the battery cover."
         let p = Pairing(); pairer = p
-        p.start(status: { [weak self] s in if s.hasPrefix("Recherche") == false { self?.pairing = s } }, done: { [weak self] error in
+        p.start(status: { [weak self] s in if s.hasPrefix("Searching") == false { self?.pairing = s } }, done: { [weak self] error in
             guard let self else { return }
             pairer = nil
             if let error { pairing = nil; message = error; return }
-            pairing = "Connexion à la planche…"
+            pairing = "Connecting to the board…"
             DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
                 guard self.pairing != nil, self.state == .absent else { return }
                 self.pairing = nil
-                self.message = "La planche est appairée mais ne s'est pas connectée. Appuie sur son bouton de façade."
+                self.message = "The board is paired but did not connect. Press its front button."
             }
         })
     }
@@ -119,12 +119,10 @@ let demo = CommandLine.arguments.contains("--demo")
     }
 }
 
-let kilo = { (v: Double) in v.formatted(.number.precision(.fractionLength(1)).locale(Locale(identifier: "fr_CH"))) }
-let signed = { (v: Double) in (abs(v) < 0.05 ? "" : v > 0 ? "+" : "−") + kilo(abs(v)) + " kg" }
-let fr = Locale(identifier: "fr_CH")
+let english = Locale(identifier: "en_GB")
 
 enum Span: String, CaseIterable, Identifiable {
-    case month = "1 mois", quarter = "3 mois", year = "1 an", all = "Tout"
+    case month = "1 month", quarter = "3 months", year = "1 year", all = "All"
     var id: Self { self }
     var days: Double? { switch self { case .month: 30; case .quarter: 91; case .year: 365; case .all: nil } }
 }
@@ -132,6 +130,7 @@ enum Span: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @ObservedObject var m: Model
     @AppStorage("span") private var span = Span.quarter
+    @AppStorage("unit") private var unit = Unit.kg
     @ObservedObject var shutter: Shutter
 
     var body: some View {
@@ -153,11 +152,11 @@ struct ContentView: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
         .ignoresSafeArea()
         .background(Color(nsColor: .windowBackgroundColor))
-        .environment(\.locale, fr)
-        .confirmationDialog("\(kilo(m.doubtful?.kg ?? 0)) kg : c'est bien toi ?", isPresented: Binding(get: { m.doubtful != nil }, set: { if !$0 { m.doubtful = nil } }), presenting: m.doubtful) { d in
-            Button("Oui, enregistrer") { m.save(d) }
-            Button("Non, ignorer", role: .cancel) { m.doubtful = nil }
-        } message: { _ in Text("C'est loin de ta dernière mesure (\(kilo(m.measures.last?.kg ?? 0)) kg).") }
+        .environment(\.locale, english)
+        .confirmationDialog("\(unit.text(m.doubtful?.kg ?? 0)): is that you?", isPresented: Binding(get: { m.doubtful != nil }, set: { if !$0 { m.doubtful = nil } }), presenting: m.doubtful) { d in
+            Button("Yes, save") { m.save(d) }
+            Button("No, ignore", role: .cancel) { m.doubtful = nil }
+        } message: { _ in Text("This is far from your last measurement (\(unit.text(m.measures.last?.kg ?? 0))).") }
     }
 
     // MARK: pesée en direct
@@ -166,9 +165,9 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 8) {
                 Circle().fill(m.state == .ready ? Color.green : m.state == .starting ? .orange : .secondary).frame(width: 9, height: 9)
-                Text(demo ? "Démonstration" : m.state == .ready ? "Planche connectée" : m.state == .starting ? "Connexion…" : "Planche éteinte")
+                Text(demo ? "Demo" : m.state == .ready ? "Board connected" : m.state == .starting ? "Connecting…" : "Board off")
                 Spacer()
-                if let b = m.battery { Image(systemName: ["battery.0percent", "battery.25percent", "battery.50percent", "battery.75percent", "battery.100percent"][b]).help("Piles : \(b) barres sur 4") }
+                if let b = m.battery { Image(systemName: ["battery.0percent", "battery.25percent", "battery.50percent", "battery.75percent", "battery.100percent"][b]).help("Batteries: \(b) of 4 bars") }
             }.font(.callout).foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 2) {
@@ -182,13 +181,13 @@ struct ContentView: View {
             if let t = m.message { note(t) }
             Spacer(minLength: 0)
             if m.state == .ready {
-                Button("Remettre à zéro") { m.tare() }.help("À faire planche vide. C'est automatique à la connexion et après chaque pesée.")
+                Button("Reset to zero") { m.tare() }.help("Do this with nobody on the board. It is automatic on connection and after each weighing.")
             } else if let p = m.pairing {
                 HStack(alignment: .top) { ProgressView().controlSize(.small); Text(p).fixedSize(horizontal: false, vertical: true) }
             } else {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Déjà appairée ? Appuie sur le bouton de façade de la planche.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button("Appairer la planche") { m.pair() }.controlSize(.large).buttonStyle(.borderedProminent)
+                    Text("Already paired? Press the button on the front of the board.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button("Pair the board") { m.pair() }.controlSize(.large).buttonStyle(.borderedProminent)
                 }
             }
         }
@@ -196,8 +195,8 @@ struct ContentView: View {
     /// L'écran à chiffres, seul visible au repos. Une alerte y reste signalée, le détail est dans la fenêtre dépliée.
     private var readout: some View {
         HStack(alignment: .bottom, spacing: 12) {
-            Digits(value: shown, lit: m.state == .ready).frame(height: 126)
-            Text("kg").font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(m.state == .ready ? 0.75 : 0.3))
+            Digits(value: unit.value(shown), lit: m.state == .ready).frame(height: 126)
+            Text(unit.rawValue).font(.system(size: 22, weight: .medium)).frame(width: 28, alignment: .leading).foregroundStyle(.white.opacity(m.state == .ready ? 0.75 : 0.3))
         }
         .padding(.horizontal, 26).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.05, green: 0.08, blue: 0.11))
@@ -207,7 +206,10 @@ struct ContentView: View {
                 if shutter.mode == .pinned { Image(systemName: "pin.fill").foregroundStyle(.white.opacity(0.45)) }
             }.font(.system(size: 12)).padding(10)
         }
-        .overlay { Grip(shutter: shutter, label: "\(kilo(shown)) kilogrammes") }
+        .overlay { Grip(shutter: shutter, label: "\(unit.number(shown)) \(unit.spoken)") }
+        .overlay(alignment: .bottomTrailing) {
+            Grip(shutter: shutter, label: "Unit: \(unit.spoken)", tip: "Switch to \(unit.other.spoken)") { unit = unit.other }.frame(width: 66, height: 72)
+        }
     }
     private var alert: Bool { if case .failed = m.state { true } else { m.message != nil } }
     private func note(_ t: String) -> some View { Label(t, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
@@ -215,11 +217,11 @@ struct ContentView: View {
     private var shown: Double { if case .done(let k) = m.phase { k } else { abs(m.kg) < 0.25 ? 0 : m.kg } }
     private var progress: Double { if case .settling(let p) = m.phase { p } else { 0 } }
     private var hint: String {
-        guard m.state == .ready else { return "En attente de la planche" }
+        guard m.state == .ready else { return "Waiting for the board" }
         switch m.phase {
-        case .empty: return "Monte sur la planche"
-        case .settling: return "Ne bouge plus…"
-        case .done: return m.doubtful == nil ? "Mesuré, tu peux descendre" : "À confirmer"
+        case .empty: return "Step on the board"
+        case .settling: return "Stand still…"
+        case .done: return m.doubtful == nil ? "Done, you can step off" : "To be confirmed"
         }
     }
 
@@ -235,7 +237,7 @@ struct ContentView: View {
                     .position(x: g.size.width * (0.5 + 0.45 * min(1, max(-1, x))), y: g.size.height * (0.5 - 0.42 * min(1, max(-1, y))))
             }.frame(height: 150).accessibilityHidden(true)
             HStack {
-                Text(on ? "Gauche \(Int((50 - 50 * x).rounded())) %" : "Gauche"); Spacer(); Text(on ? "Droite \(Int((50 + 50 * x).rounded())) %" : "Droite")
+                Text(on ? "Left \(Int((50 - 50 * x).rounded()))%" : "Left"); Spacer(); Text(on ? "Right \(Int((50 + 50 * x).rounded()))%" : "Right")
             }.font(.callout).monospacedDigit().foregroundStyle(.secondary)
         }
     }
@@ -249,31 +251,31 @@ struct ContentView: View {
 
     @ViewBuilder private var history: some View {
         if m.measures.isEmpty {
-            ContentUnavailableView("Pas encore de mesure", systemImage: "chart.xyaxis.line", description: Text("Ta courbe commence à la première pesée. Pour comparer, pèse-toi au même moment de la journée.")).frame(maxWidth: .infinity, maxHeight: .infinity)
+            ContentUnavailableView("No measurements yet", systemImage: "chart.xyaxis.line", description: Text("Your chart starts with your first weighing. To compare, weigh yourself at the same time of day.")).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
-                    Text("Évolution").font(.title2.bold())
+                    Text("History").font(.title2.bold())
                     Spacer()
-                    Picker("Période", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    Picker("Period", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
                 HStack(spacing: 36) {
-                    stat("Tendance", kilo(Trend.smooth(m.measures).last!.kg) + " kg", "Moyenne des mesures des 7 derniers jours")
-                    stat("Sur 7 jours", Trend.change(m.measures, days: 7).map(signed) ?? "–", "Écart de la tendance")
-                    stat("Sur 30 jours", Trend.change(m.measures, days: 30).map(signed) ?? "–", "Écart de la tendance")
+                    stat("Trend", unit.text(Trend.smooth(m.measures).last!.kg), "Average of the last 7 days")
+                    stat("Over 7 days", Trend.change(m.measures, days: 7).map(unit.change) ?? "–", "Change in the trend")
+                    stat("Over 30 days", Trend.change(m.measures, days: 30).map(unit.change) ?? "–", "Change in the trend")
                 }
                 chart.frame(minHeight: 140)
                 HStack {
-                    Text("Mesures").font(.headline)
+                    Text("Measurements").font(.headline)
                     Spacer()
-                    Button("Afficher le fichier") { NSWorkspace.shared.activateFileViewerSelecting([Model.file]) }.help("CSV lisible par Excel ou Numbers")
+                    Button("Show file") { NSWorkspace.shared.activateFileViewerSelecting([Model.file]) }.help("CSV file for Excel or Numbers, always in kg")
                 }
                 List(m.measures.reversed()) { x in
                     HStack {
-                        Text(x.date.formatted(.dateTime.weekday(.abbreviated).day().month().year().hour().minute().locale(fr)))
+                        Text(x.date.formatted(.dateTime.weekday(.abbreviated).day().month().year().hour().minute().locale(english)))
                         Spacer()
-                        Text(kilo(x.kg) + " kg").monospacedDigit().fontWeight(.medium)
-                        Button { m.remove(x) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).foregroundStyle(.secondary).help("Supprimer cette mesure").accessibilityLabel("Supprimer la mesure de \(kilo(x.kg)) kg")
+                        Text(unit.text(x.kg)).monospacedDigit().fontWeight(.medium)
+                        Button { m.remove(x) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).foregroundStyle(.secondary).help("Delete this measurement").accessibilityLabel("Delete the \(unit.text(x.kg)) measurement")
                     }
                 }.listStyle(.inset).frame(minHeight: 110, maxHeight: 190)
             }
@@ -285,21 +287,21 @@ struct ContentView: View {
 
     private var chart: some View {
         let points = visible, ids = Set(points.map(\.id)), trend = Trend.smooth(m.measures).filter { ids.contains($0.id) }
-        let lo = points.map(\.kg).min() ?? 0, hi = points.map(\.kg).max() ?? 1, pad = max(0.8, (hi - lo) * 0.15)
+        let values = points.map { unit.value($0.kg) }, lo = values.min() ?? 0, hi = values.max() ?? 1, pad = max(unit.value(0.8), (hi - lo) * 0.15)
         let near = m.picked.flatMap { p in points.min { abs($0.date.timeIntervalSince(p)) < abs($1.date.timeIntervalSince(p)) } }
         return Chart {
-            ForEach(points) { PointMark(x: .value("Date", $0.date), y: .value("kg", $0.kg)).symbolSize(26).foregroundStyle(by: .value("Série", "Mesure")) }
-            ForEach(trend) { LineMark(x: .value("Date", $0.date), y: .value("kg", $0.kg)).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5)).foregroundStyle(by: .value("Série", "Tendance sur 7 jours")) }
+            ForEach(points) { PointMark(x: .value("Date", $0.date), y: .value("Weight", unit.value($0.kg))).symbolSize(26).foregroundStyle(by: .value("Series", "Measurement")) }
+            ForEach(trend) { LineMark(x: .value("Date", $0.date), y: .value("Weight", unit.value($0.kg))).interpolationMethod(.monotone).lineStyle(StrokeStyle(lineWidth: 2.5)).foregroundStyle(by: .value("Series", "7-day trend")) }
             if let near {
                 RuleMark(x: .value("Date", near.date)).foregroundStyle(.secondary.opacity(0.4))
                     .annotation(position: .top, overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
-                        Text("\(near.date.formatted(.dateTime.day().month().locale(fr))) : \(kilo(near.kg)) kg").font(.callout).padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
+                        Text("\(near.date.formatted(.dateTime.day().month().locale(english))): \(unit.text(near.kg))").font(.callout).padding(6).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
                     }
             }
         }
-        .chartForegroundStyleScale(["Mesure": Color.secondary.opacity(0.55), "Tendance sur 7 jours": Color.accentColor])
+        .chartForegroundStyleScale(["Measurement": Color.secondary.opacity(0.55), "7-day trend": Color.accentColor])
         .chartYScale(domain: (lo - pad)...(hi + pad))
-        .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { if let d = v.as(Double.self) { Text(kilo(d)) } } } }
+        .chartYAxis { AxisMarks { v in AxisGridLine(); AxisValueLabel { if let d = v.as(Double.self) { Text(d.formatted(.number.precision(.fractionLength(1)).locale(english))) } } } }
         .chartXSelection(value: $m.picked)
         .chartLegend(position: .bottom, alignment: .leading)
     }

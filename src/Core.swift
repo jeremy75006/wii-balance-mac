@@ -105,6 +105,18 @@ struct Measure: Identifiable, Equatable {
     var id: Date { date }
 }
 
+/// Unité affichée. Les mesures sont toujours gardées et envoyées en kg.
+enum Unit: String {
+    case kg, lb
+    var other: Unit { self == .kg ? .lb : .kg }
+    var spoken: String { self == .kg ? "kilograms" : "pounds" }
+    func value(_ kg: Double) -> Double { self == .kg ? kg : kg / 0.45359237 }
+    func number(_ kg: Double) -> String { value(kg).formatted(.number.precision(.fractionLength(1)).grouping(.never).locale(Locale(identifier: "en_US"))) }
+    func text(_ kg: Double) -> String { number(kg) + " " + rawValue }
+    /// Écart avec son signe.
+    func change(_ kg: Double) -> String { let v = value(kg); return (abs(v) < 0.05 ? "" : v > 0 ? "+" : "−") + text(abs(kg)) }
+}
+
 /// Fichier CSV lisible par Excel ou Numbers : date ISO ; poids en kg.
 final class Store {
     let file: URL
@@ -120,7 +132,7 @@ final class Store {
             let c = l.split(separator: ";").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \"\u{FEFF}")) }
             if n == 0, c.first == "date" { continue }
             guard c.count >= 2, let d = iso.date(from: c[0]), let kg = Double(c[1].replacingOccurrences(of: ",", with: ".")) else {
-                throw NSError(domain: "Balance", code: 1, userInfo: [NSLocalizedDescriptionKey: "Ligne \(n + 1) illisible dans \(file.lastPathComponent)"])
+                throw NSError(domain: "Balance", code: 1, userInfo: [NSLocalizedDescriptionKey: "Line \(n + 1) of \(file.lastPathComponent) cannot be read"])
             }
             all.append(Measure(date: d, kg: kg))
         }

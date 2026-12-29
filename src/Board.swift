@@ -22,7 +22,7 @@ final class Board {
         IOHIDManagerRegisterDeviceRemovalCallback(manager, { c, _, _, d in Unmanaged<Board>.fromOpaque(c!).takeUnretainedValue().detach(d) }, me)
         IOHIDManagerScheduleWithRunLoop(manager, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
         let r = IOHIDManagerOpen(manager, 0)
-        if r != kIOReturnSuccess { onState(.failed("macOS refuse l'accès aux manettes (erreur 0x\(String(UInt32(bitPattern: r), radix: 16))).")) }
+        if r != kIOReturnSuccess { onState(.failed("macOS denied access to game controllers (error 0x\(String(UInt32(bitPattern: r), radix: 16))).")) }
     }
 
     private func attach(_ d: IOHIDDevice) {
@@ -57,7 +57,7 @@ final class Board {
     /// Réveil de l'extension, lecture du calibrage, puis envoi continu. Recommence si la planche ne répond pas.
     private func initialise(_ d: IOHIDDevice) {
         attempt += 1
-        guard attempt <= 5 else { onState(.failed("La planche est connectée mais n'envoie pas son calibrage. Éteins-la, change les piles si besoin, puis rallume-la.")); return }
+        guard attempt <= 5 else { onState(.failed("The board is connected but does not send its calibration. Turn it off, change the batteries if needed, then turn it back on.")); return }
         let steps: [() -> Void] = [
             { self.send([0x11, 0x10]) },                                      // voyant allumé
             { self.write(0xF0, [0x55]) }, { self.write(0xFB, [0x00]) },

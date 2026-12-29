@@ -40,7 +40,7 @@ struct Digits: View {
             }
         }
         .padding(-Self.halo)
-        .accessibilityElement().accessibilityLabel("\(kilo(value)) kilogrammes")
+        .accessibilityHidden(true)
     }
 
     private static func segment(_ s: Int, _ w: Double, _ h: Double, _ t: Double) -> Path {

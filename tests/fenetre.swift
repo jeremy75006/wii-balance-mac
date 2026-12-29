@@ -4,11 +4,11 @@ import SwiftUI
 
 struct Probe: View {
     @ObservedObject var s: Shutter
-    var body: some View { Color.black.overlay { Grip(shutter: s, label: "essai") }.frame(width: 480, height: 186).frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading).ignoresSafeArea() }
+    var body: some View { Color.black.overlay { Grip(shutter: s, label: "essai") }.overlay(alignment: .bottomTrailing) { Grip(shutter: s, label: "unité", tip: "t") { Essai.units += 1 }.frame(width: 66, height: 72) }.frame(width: 480, height: 186).frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading).ignoresSafeArea() }
 }
 
 @main @MainActor struct Essai {
-    static var mouse = NSPoint(x: -5000, y: -5000), failures = 0
+    static var mouse = NSPoint(x: -5000, y: -5000), failures = 0, units = 0
     static func check(_ ok: Bool, _ what: String) { print(ok ? "ok    " : "ÉCHEC ", what); if !ok { failures += 1 } }
     static func wait(_ t: Double) { let end = Date() + t; while Date() < end { if let e = NSApp.nextEvent(matching: .any, until: min(end, Date() + 0.02), inMode: .default, dequeue: true) { NSApp.sendEvent(e) } } }
     static func near(_ a: NSRect, _ b: NSRect) -> Bool { abs(a.minX - b.minX) < 1.5 && abs(a.maxY - b.maxY) < 1.5 && abs(a.width - b.width) < 1.5 && abs(a.height - b.height) < 1.5 }
@@ -48,6 +48,9 @@ struct Probe: View {
         over(w.frame); click(); click(); click(); wait(0.7); check(s.mode == .pinned && w.frame.width > 1000, "clics rapides : état cohérent")
         click(); away(); wait(0.8); check(near(w.frame, home) && !s.open, "et retour exact")
 
+        mouse = NSPoint(x: home.minX + 450, y: home.minY + 40); click(); wait(0.3); check(units == 1 && s.mode == .screen, "clic sur l'unité : change l'unité, sans ouvrir")
+        away(); wait(0.2)
+
         // Coin en bas à droite : la fenêtre se décale, puis l'écran revient à sa place.
         let corner = NSRect(x: v.maxX - 480, y: v.minY, width: 480, height: 186)
         w.setFrame(corner, display: true); over(corner); wait(0.7)
@@ -60,6 +63,7 @@ struct Probe: View {
         check(s.mode == .screen && near(w.frame, home.offsetBy(dx: 60, dy: -30)), "glisser déplace, sans ouvrir")
         // Le haut de l'écran est sous la barre de titre invisible : le clic doit passer quand même.
         mouse = NSPoint(x: w.frame.minX + 240, y: w.frame.maxY - 8); click(); wait(0.5); check(s.mode == .pinned, "clic tout en haut de l'écran")
+        for n in 1...6 { mouse = NSPoint(x: w.frame.minX + 100 + Double(n) * 50, y: w.frame.maxY - Double(3 + 4 * n)); click(); wait(0.4); check((s.mode == .pinned) == (n % 2 == 0), "encore en haut, clic \(n)") }
         let b = w.standardWindowButton(.closeButton)!, root = w.contentView!.superview!
         check(root.hitTest(b.convert(NSPoint(x: b.bounds.midX, y: b.bounds.midY), to: root.superview)) is NSButton, "le bouton de fermeture reste cliquable")
         click(); away(); wait(0.8)
