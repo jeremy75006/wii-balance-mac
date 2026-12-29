@@ -18,7 +18,7 @@ Balance is an alternative to the existing Wii Balance Board software for the Mac
 
 ## Install
 
-1. Download **Balance-1.1.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
+1. Download **Balance-1.2.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
 2. Move **Balance** to your Applications folder and open it. macOS blocks it the first time, because the app is not notarized by Apple.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
 4. Allow Bluetooth access when asked.
@@ -40,7 +40,7 @@ You need Apple's command line tools (`xcode-select --install`). Xcode is not req
 
 - Automatic weighing: the weight is saved once you stand still, and the zero is set automatically.
 - Uses the factory calibration stored in the board, with temperature correction.
-- Seven-segment display, like a bathroom scale. Click it to switch to plain digits.
+- The window is just a large seven-segment display, like a bathroom scale. Hover over it to unfold the rest, click the display to keep the window open, click again to fold it back. Drag the display to move it.
 - History with a 7-day trend, over 1 month, 3 months, 1 year or everything.
 - Asks for confirmation when a weight is far from the previous one.
 - Turns the board off after 3 minutes without use, to save its batteries.
@@ -92,9 +92,10 @@ Pick a service in the **Envoyer vers** ("Send to") menu, then click **Connecter*
 | `src/Garmin.swift` | Sending to Garmin Connect |
 | `src/ServicesView.swift` | Service menu and connection window |
 | `src/Digits.swift` | Seven-segment display |
+| `src/Shutter.swift` | Window that unfolds on hover and stays open on click |
 | `src/App.swift` | Window |
 
-`./tests/envoi.sh` tests the Garmin upload and `./tests/connexions.sh` the other services, against fake local servers (needs `python3`).
+`./tests/envoi.sh` tests the Garmin upload and `./tests/connexions.sh` the other services, against fake local servers (needs `python3`). `./tests/fenetre.sh` tests hovering and clicking on a real window, with a simulated mouse.
 
 ## Credits
 

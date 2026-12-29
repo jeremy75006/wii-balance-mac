@@ -16,16 +16,20 @@ struct Digits: View {
         return Array(repeating: " ", count: 4 - signed.count) + signed
     }
 
+    private static let halo = 18.0
     private static let ink = Color(red: 0.45, green: 0.93, blue: 1)
 
     var body: some View {
-        Canvas { g, size in
+        // La toile déborde pour que le halo ne soit pas coupé.
+        Canvas { g, full in
+            let size = CGSize(width: full.width - 2 * Self.halo, height: full.height - 2 * Self.halo)
+            g.translateBy(x: Self.halo, y: Self.halo)
             let h = size.height, w = h * 0.54, t = h * 0.115, gap = h * 0.15, point = h * 0.1
             var x = size.width - 4 * w - 3 * gap - point - h * 0.09
             g.translateBy(x: h * 0.05, y: 0)
             g.concatenate(CGAffineTransform(a: 1, b: 0, c: -0.07, d: 1, tx: 0, ty: 0))
             func fill(_ p: Path, _ on: Bool) {
-                if on, lit { var glow = g; glow.addFilter(.shadow(color: Self.ink.opacity(0.7), radius: 5)); glow.fill(p, with: .color(Self.ink)) }
+                if on, lit { var glow = g; glow.addFilter(.shadow(color: Self.ink.opacity(0.7), radius: 7)); glow.fill(p, with: .color(Self.ink)) }
                 else { g.fill(p, with: .color(.white.opacity(0.055))) }
             }
             for (i, c) in Self.cells(value).enumerated() {
@@ -35,6 +39,7 @@ struct Digits: View {
                 if i == 2 { fill(Path(ellipseIn: CGRect(x: x - gap * 0.62, y: h - t * 1.1, width: t * 1.1, height: t * 1.1)), true); x += point }
             }
         }
+        .padding(-Self.halo)
         .accessibilityElement().accessibilityLabel("\(kilo(value)) kilogrammes")
     }
 

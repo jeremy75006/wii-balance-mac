@@ -132,19 +132,26 @@ enum Span: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @ObservedObject var m: Model
     @AppStorage("span") private var span = Span.quarter
-    @AppStorage("segments") private var segments = true
+    @ObservedObject var shutter: Shutter
 
     var body: some View {
         HStack(spacing: 0) {
-            weighing.frame(width: 320).padding(24).background(Color(nsColor: .underPageBackgroundColor).opacity(0.5))
-            Divider()
-            VStack(alignment: .leading, spacing: 14) {
-                history.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            VStack(spacing: 0) {
+                readout.frame(width: Shutter.screen.width, height: Shutter.screen.height)
+                if shutter.open { weighing.padding(24).background(Color(nsColor: .underPageBackgroundColor).opacity(0.5)) }
+            }.frame(width: Shutter.screen.width)
+            if shutter.open {
                 Divider()
-                ServicesRow(hub: m.hub, count: m.measures.count)
-            }.padding(24)
+                VStack(alignment: .leading, spacing: 14) {
+                    history.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    Divider()
+                    ServicesRow(hub: m.hub, count: m.measures.count)
+                }.padding(24)
+            }
         }
-        .frame(minWidth: 900, minHeight: 640)
+        .frame(width: shutter.fixed?.width, height: shutter.fixed?.height, alignment: .topLeading)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+        .ignoresSafeArea()
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.locale, fr)
         .confirmationDialog("\(kilo(m.doubtful?.kg ?? 0)) kg : c'est bien toi ?", isPresented: Binding(get: { m.doubtful != nil }, set: { if !$0 { m.doubtful = nil } }), presenting: m.doubtful) { d in
@@ -165,7 +172,6 @@ struct ContentView: View {
             }.font(.callout).foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 2) {
-                readout.contentShape(Rectangle()).onTapGesture { segments.toggle() }.help("Clique pour changer d'affichage")
                 Text(hint).font(.headline).foregroundStyle(isDone ? Color.green : .primary).fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: progress).opacity(progress > 0 && progress < 1 ? 1 : 0)
             }
@@ -187,23 +193,23 @@ struct ContentView: View {
             }
         }
     }
-    @ViewBuilder private var readout: some View {
-        if segments {
-            HStack(alignment: .bottom, spacing: 8) {
-                Digits(value: shown, lit: m.state == .ready).frame(height: 84)
-                Text("kg").font(.title3.weight(.medium)).foregroundStyle(.white.opacity(m.state == .ready ? 0.75 : 0.3))
-            }
-            .padding(.horizontal, 18).padding(.vertical, 20)
-            .background(Color(red: 0.05, green: 0.08, blue: 0.11), in: RoundedRectangle(cornerRadius: 16))
-            .padding(.bottom, 10)
-        } else {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(kilo(shown)).font(.system(size: 76, weight: .semibold, design: .rounded)).monospacedDigit()
-                    .foregroundStyle(m.state == .ready ? .primary : .tertiary).lineLimit(1).minimumScaleFactor(0.6)
-                Text("kg").font(.title2).foregroundStyle(.secondary)
-            }
+    /// L'écran à chiffres, seul visible au repos. Une alerte y reste signalée, le détail est dans la fenêtre dépliée.
+    private var readout: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            Digits(value: shown, lit: m.state == .ready).frame(height: 126)
+            Text("kg").font(.system(size: 22, weight: .medium)).foregroundStyle(.white.opacity(m.state == .ready ? 0.75 : 0.3))
         }
+        .padding(.horizontal, 26).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.05, green: 0.08, blue: 0.11))
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 8) {
+                if alert { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+                if shutter.mode == .pinned { Image(systemName: "pin.fill").foregroundStyle(.white.opacity(0.45)) }
+            }.font(.system(size: 12)).padding(10)
+        }
+        .overlay { Grip(shutter: shutter, label: "\(kilo(shown)) kilogrammes") }
     }
+    private var alert: Bool { if case .failed = m.state { true } else { m.message != nil } }
     private func note(_ t: String) -> some View { Label(t, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true) }
     private var isDone: Bool { if case .done = m.phase { true } else { false } }
     private var shown: Double { if case .done(let k) = m.phase { k } else { abs(m.kg) < 0.25 ? 0 : m.kg } }
@@ -317,7 +323,15 @@ final class Delegate: NSObject, NSApplicationDelegate {
 @main struct BalanceApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     @StateObject private var model = Model()
+    @StateObject private var shutter = Shutter(store: demo ? nil : .standard)
     var body: some Scene {
-        Window("Balance", id: "main") { ContentView(m: model) }.defaultSize(width: 1040, height: 760)
+        Window("Balance", id: "main") {
+            ContentView(m: model, shutter: shutter).onAppear {
+                shutter.busy = { [weak model] in model?.pairing != nil }
+                // BALANCE_CLICS=1 : autant de clics sur l'écran au départ, pour les images et les essais.
+                for i in 0..<(Int(ProcessInfo.processInfo.environment["BALANCE_CLICS"] ?? "") ?? 0) { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + 1.5 * Double(i)) { shutter.clicked() } }
+            }
+        }
+        .windowStyle(.hiddenTitleBar).windowResizability(.contentMinSize).defaultSize(Shutter.screen)
     }
 }
