@@ -18,7 +18,7 @@ Balance is an alternative to the existing Wii Balance Board software for the Mac
 
 ## Install
 
-1. Download **Balance-1.3.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
+1. Download **Balance-1.3.1.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
 2. Move **Balance** to your Applications folder and open it. macOS blocks it the first time, because the app is not notarized by Apple.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
 4. Allow Bluetooth access when asked.

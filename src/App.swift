@@ -40,7 +40,7 @@ let demo = CommandLine.arguments.contains("--demo")
         board.onState = { [weak self] s in
             guard let self else { return }
             state = s
-            if s == .ready { weigher = Weigher(); pairing = nil; message = nil; lastUse = ProcessInfo.processInfo.systemUptime }
+            if s == .ready { Board.askAccess(); weigher = Weigher(); pairing = nil; message = nil; lastUse = ProcessInfo.processInfo.systemUptime }
             if s == .absent { phase = .empty; kg = 0; corners = [0, 0, 0, 0]; battery = nil }
         }
         board.onSample = { [weak self] in self?.take($0) }
@@ -49,7 +49,7 @@ let demo = CommandLine.arguments.contains("--demo")
         idle = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.state == .ready, ProcessInfo.processInfo.systemUptime - self.lastUse > 180 else { return }
-                Pairing.disconnectBoard()
+                Board.release()
             }
         }
     }
@@ -309,7 +309,7 @@ struct ContentView: View {
 
 final class Delegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
-    func applicationWillTerminate(_ n: Notification) { if !demo { Pairing.disconnectBoard() } }
+    func applicationWillTerminate(_ n: Notification) { if !demo { Board.release() } }
     func applicationDidFinishLaunching(_ n: Notification) {
         // BALANCE_CAPTURE=fichier.png : image de la fenêtre après 7 s, pour les essais.
         guard let path = ProcessInfo.processInfo.environment["BALANCE_CAPTURE"] else { return }

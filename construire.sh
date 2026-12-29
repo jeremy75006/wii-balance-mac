@@ -27,7 +27,7 @@ cat > $APP/Contents/Info.plist <<'P'
 <key>CFBundleIdentifier</key><string>local.balance</string>
 <key>CFBundleIconFile</key><string>Balance</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.3</string>
+<key>CFBundleShortVersionString</key><string>1.3.1</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Balance connects to the Wii Balance Board to read your weight.</string>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Dessine l'icône : la planche et deux pieds, blanc sur blanc, visibles par leurs ombres.
+// Dessine l'icône : la planche blanche, son contour gris clair et deux pieds noirs.
 // swift icone/icone.swift dossier.iconset && iconutil -c icns dossier.iconset -o icone/Balance.icns
 import AppKit
 
@@ -37,9 +37,12 @@ func draw(_ px: Int) -> CGImage {
     }
     raised(box(100, 100, 824, 824, 185), 1, 0.94, drop: 10, blur: 22, dark: 0.32)
     raised(box(190, 302, 644, 420, 92), 1, 0.965, drop: 16, blur: 44, dark: 0.42)
+    // Contour un peu plus épais en petit, sinon il disparaît.
+    let line = px <= 32 ? 40.0 : px <= 64 ? 30 : 20
+    c.addPath(box(190 + line / 2, 302 + line / 2, 644 - line, 420 - line, 92 - line / 2)); c.setStrokeColor(gray(px <= 64 ? 0.62 : 0.72)); c.setLineWidth(line); c.strokePath()
     for side in [-1.0, 1] {
         var t = CGAffineTransform(translationX: 512 + side * 142, y: 518).rotated(by: -side * 0.1).scaledBy(x: -side * 1.08, y: 1.08)
-        raised(foot().copy(using: &t)!, 1, 1, drop: 7, blur: 22, dark: 0.62)
+        c.addPath(foot().copy(using: &t)!); c.setFillColor(gray(0.07)); c.fillPath()
     }
     return c.makeImage()!
 }

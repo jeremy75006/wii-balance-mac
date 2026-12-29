@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Liaison avec la planche, vue par macOS comme une manette (IOKit HID).
+import CoreBluetooth
 import Foundation
 import IOKit.hid
 
@@ -7,6 +8,20 @@ final class Board {
     enum State: Equatable { case absent, starting, ready, failed(String) }
     var onState: (State) -> Void = { _ in }
     var onSample: (Sample) -> Void = { _ in }
+
+    /// Une planche est reliée en ce moment.
+    private(set) static var linked = false
+    private static var asker: CBCentralManager?
+    /// macOS demande l'accès au Bluetooth à la première utilisation directe. On la fait dès que la planche est là, pas au moment de quitter.
+    static func askAccess() {
+        guard asker == nil, CBCentralManager.authorization == .notDetermined else { return }
+        asker = CBCentralManager(delegate: nil, queue: nil, options: [CBCentralManagerOptionShowPowerAlertKey: false])
+    }
+    /// Éteint la planche. Sans planche ou sans accès, ne touche pas au Bluetooth.
+    static func release() {
+        guard linked, CBCentralManager.authorization == .allowedAlways else { return }
+        Pairing.disconnectBoard()
+    }
 
     private let manager = IOHIDManagerCreate(kCFAllocatorDefault, 0)
     private var device: IOHIDDevice?
@@ -28,6 +43,7 @@ final class Board {
     private func attach(_ d: IOHIDDevice) {
         let name = IOHIDDeviceGetProperty(d, kIOHIDProductKey as CFString) as? String ?? ""
         guard device == nil, !name.contains("RVL-CNT") else { return }       // une manette Wii n'est pas une balance
+        Self.linked = true
         device = d; memory = [:]; calibration = nil; attempt = 0
         onState(.starting)
         let me = Unmanaged.passUnretained(self).toOpaque()
@@ -41,7 +57,7 @@ final class Board {
 
     private func detach(_ d: IOHIDDevice) {
         guard d == device else { return }
-        device = nil
+        device = nil; Self.linked = false
         onState(.absent)
     }
 
