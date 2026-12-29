@@ -17,8 +17,8 @@ let demo = CommandLine.arguments.contains("--demo")
     @Published var justSaved: Measure?
     @Published var picked: Date?
 
-    /// nil en démonstration : des mesures inventées ne partent jamais chez Garmin.
-    private(set) var garmin: Garmin?
+    /// En démonstration, le suivi est dans un dossier vide et les boutons sont coupés : rien ne part.
+    private(set) var hub: Hub!
 
     private let board = Board()
     private var weigher = Weigher(), store: Store?, pairer: Pairing?
@@ -33,9 +33,10 @@ let demo = CommandLine.arguments.contains("--demo")
         do { store = try Store(file: Self.file) } catch { message = "\(error.localizedDescription). Corrige le fichier puis relance Balance : rien ne sera enregistré d'ici là." }
         if demo { fillDemo() }
         measures = store?.all ?? []
+        let folder = demo ? FileManager.default.temporaryDirectory.appendingPathComponent("balance-demo-\(UUID())") : Self.file.deletingLastPathComponent()
+        hub = Hub(folder: folder) { [weak self] in self?.measures ?? [] }
         if demo { runDemo(); return }
-        garmin = Garmin(file: Self.file.deletingLastPathComponent().appendingPathComponent("garmin.json")) { [weak self] in self?.measures ?? [] }
-        garmin?.flush()
+        hub.flush()
         board.onState = { [weak self] s in
             guard let self else { return }
             state = s
@@ -72,7 +73,7 @@ let demo = CommandLine.arguments.contains("--demo")
     func save(_ m: Measure) {
         doubtful = nil
         guard let store else { return }
-        do { try store.add(m); measures = store.all; justSaved = m; garmin?.flush() } catch { message = "Mesure non enregistrée : \(error.localizedDescription)" }
+        do { try store.add(m); measures = store.all; justSaved = m; hub.flush() } catch { message = "Mesure non enregistrée : \(error.localizedDescription)" }
     }
     func remove(_ m: Measure) {
         do { try store?.remove(m); measures = store?.all ?? []; if justSaved == m { justSaved = nil } } catch { message = "Suppression impossible : \(error.localizedDescription)" }
@@ -131,6 +132,7 @@ enum Span: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @ObservedObject var m: Model
     @AppStorage("span") private var span = Span.quarter
+    @AppStorage("segments") private var segments = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -138,10 +140,11 @@ struct ContentView: View {
             Divider()
             VStack(alignment: .leading, spacing: 14) {
                 history.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                if let g = m.garmin { Divider(); GarminRow(g: g, count: m.measures.count) }
+                Divider()
+                ServicesRow(hub: m.hub, count: m.measures.count)
             }.padding(24)
         }
-        .frame(minWidth: 900, minHeight: 600)
+        .frame(minWidth: 900, minHeight: 640)
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.locale, fr)
         .confirmationDialog("\(kilo(m.doubtful?.kg ?? 0)) kg : c'est bien toi ?", isPresented: Binding(get: { m.doubtful != nil }, set: { if !$0 { m.doubtful = nil } }), presenting: m.doubtful) { d in
@@ -162,11 +165,7 @@ struct ContentView: View {
             }.font(.callout).foregroundStyle(.secondary)
 
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(kilo(shown)).font(.system(size: 76, weight: .semibold, design: .rounded)).monospacedDigit()
-                        .foregroundStyle(m.state == .ready ? .primary : .tertiary).lineLimit(1).minimumScaleFactor(0.6)
-                    Text("kg").font(.title2).foregroundStyle(.secondary)
-                }
+                readout.contentShape(Rectangle()).onTapGesture { segments.toggle() }.help("Clique pour changer d'affichage")
                 Text(hint).font(.headline).foregroundStyle(isDone ? Color.green : .primary).fixedSize(horizontal: false, vertical: true)
                 ProgressView(value: progress).opacity(progress > 0 && progress < 1 ? 1 : 0)
             }
@@ -185,6 +184,23 @@ struct ContentView: View {
                     Text("Déjà appairée ? Appuie sur le bouton de façade de la planche.").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Button("Appairer la planche") { m.pair() }.controlSize(.large).buttonStyle(.borderedProminent)
                 }
+            }
+        }
+    }
+    @ViewBuilder private var readout: some View {
+        if segments {
+            HStack(alignment: .bottom, spacing: 8) {
+                Digits(value: shown, lit: m.state == .ready).frame(height: 84)
+                Text("kg").font(.title3.weight(.medium)).foregroundStyle(.white.opacity(m.state == .ready ? 0.75 : 0.3))
+            }
+            .padding(.horizontal, 18).padding(.vertical, 20)
+            .background(Color(red: 0.05, green: 0.08, blue: 0.11), in: RoundedRectangle(cornerRadius: 16))
+            .padding(.bottom, 10)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(kilo(shown)).font(.system(size: 76, weight: .semibold, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(m.state == .ready ? .primary : .tertiary).lineLimit(1).minimumScaleFactor(0.6)
+                Text("kg").font(.title2).foregroundStyle(.secondary)
             }
         }
     }
@@ -240,7 +256,7 @@ struct ContentView: View {
                     stat("Sur 7 jours", Trend.change(m.measures, days: 7).map(signed) ?? "–", "Écart de la tendance")
                     stat("Sur 30 jours", Trend.change(m.measures, days: 30).map(signed) ?? "–", "Écart de la tendance")
                 }
-                chart.frame(minHeight: 230)
+                chart.frame(minHeight: 140)
                 HStack {
                     Text("Mesures").font(.headline)
                     Spacer()
@@ -253,7 +269,7 @@ struct ContentView: View {
                         Text(kilo(x.kg) + " kg").monospacedDigit().fontWeight(.medium)
                         Button { m.remove(x) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).foregroundStyle(.secondary).help("Supprimer cette mesure").accessibilityLabel("Supprimer la mesure de \(kilo(x.kg)) kg")
                     }
-                }.listStyle(.inset).frame(minHeight: 120, maxHeight: 210)
+                }.listStyle(.inset).frame(minHeight: 110, maxHeight: 190)
             }
         }
     }
@@ -283,51 +299,6 @@ struct ContentView: View {
     }
 }
 
-/// `count` change à chaque mesure et rafraîchit la ligne.
-struct GarminRow: View {
-    @ObservedObject var g: Garmin
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 10) {
-            switch g.state {
-            case .off:
-                text("Garmin Connect", "Chaque nouvelle pesée peut y être envoyée automatiquement.")
-                Button("Connecter Garmin…") { g.connect() }
-            case .connecting:
-                ProgressView().controlSize(.small)
-                text("Garmin Connect", "Connecte-toi dans la fenêtre de Garmin.")
-                Button("Afficher la fenêtre") { g.show() }
-            case .sending:
-                ProgressView().controlSize(.small)
-                text("Garmin Connect", "Envoi en cours…")
-            case .idle:
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                text("Garmin Connect", "Tes nouvelles pesées sont envoyées automatiquement.")
-                if g.older > 0 { Button(g.older == 1 ? "Envoyer la mesure précédente" : "Envoyer les \(g.older) mesures précédentes") { g.sendHistory() } }
-                Button("Déconnecter") { g.disconnect() }
-            case .login:
-                warning
-                text("Garmin demande une nouvelle connexion", waiting)
-                Button("Se reconnecter…") { g.connect() }
-                Button("Déconnecter") { g.disconnect() }
-            case .failed(let why):
-                warning
-                text(why, waiting)
-                Button("Voir Garmin") { g.show() }
-                if g.ledger.enabled { Button("Réessayer") { g.flush() } } else { Button("Connecter Garmin…") { g.connect() } }
-                Button("Déconnecter") { g.disconnect() }
-            }
-        }
-    }
-    private var waiting: String { let n = g.pending; return n == 0 ? "Aucune mesure en attente." : n == 1 ? "1 mesure en attente, gardée sur ce Mac." : "\(n) mesures en attente, gardées sur ce Mac." }
-    private var warning: some View { Image(systemName: "exclamationmark.triangle").foregroundStyle(.orange) }
-    private func text(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) { Text(title).font(.headline); Text(detail).font(.callout).foregroundStyle(.secondary) }
-            .fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 final class Delegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ n: Notification) { if !demo { Pairing.disconnectBoard() } }
@@ -347,6 +318,6 @@ final class Delegate: NSObject, NSApplicationDelegate {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
     @StateObject private var model = Model()
     var body: some Scene {
-        Window("Balance", id: "main") { ContentView(m: model) }.defaultSize(width: 1040, height: 720)
+        Window("Balance", id: "main") { ContentView(m: model) }.defaultSize(width: 1040, height: 760)
     }
 }

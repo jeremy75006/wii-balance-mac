@@ -3,14 +3,15 @@
 set -e
 cd "${0:A:h}"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-swiftc -O src/Core.swift src/Fit.swift tests/main.swift -o $T/tests &
+swiftc -O src/Core.swift src/Fit.swift src/Services.swift tests/main.swift -o $T/tests &
 APP=$T/Balance.app; mkdir -p $APP/Contents/MacOS
 # ARCHS="arm64 x86_64" ./construire.sh : app pour tous les Mac, à distribuer.
 A=(${=ARCHS:-$(uname -m)})
 for a in $A; do
   ( clang -c -O2 -fobjc-arc -target $a-apple-macos14.0 src/Pairing.m -o $T/Pairing-$a.o
     swiftc -O -parse-as-library -target $a-apple-macos14.0 -module-name Balance -import-objc-header src/Pairing.h \
-      src/Core.swift src/Fit.swift src/Board.swift src/Garmin.swift src/App.swift $T/Pairing-$a.o \
+      src/Core.swift src/Fit.swift src/Services.swift src/Link.swift src/Board.swift src/Garmin.swift src/Cloud.swift \
+      src/Digits.swift src/ServicesView.swift src/App.swift $T/Pairing-$a.o \
       -framework IOBluetooth -framework IOKit -o $T/Balance-$a ) &
 done
 wait
@@ -24,7 +25,7 @@ cat > $APP/Contents/Info.plist <<'P'
 <key>CFBundleExecutable</key><string>Balance</string>
 <key>CFBundleIdentifier</key><string>local.balance</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleShortVersionString</key><string>1.1</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSBluetoothAlwaysUsageDescription</key><string>Balance se connecte à la Wii Balance Board pour lire ton poids.</string>

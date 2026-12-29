@@ -2,7 +2,7 @@
 
 **Use your Wii Balance Board as a bathroom scale on recent versions of macOS.**
 
-Step on the board and your weight is recorded. Balance shows how it changes over time and your left/right balance, and can send every measurement to Garmin Connect.
+Step on the board and your weight is recorded. Balance shows how it changes over time and your left/right balance, and can send your weight to Garmin Connect, Fitbit (Google Health), Intervals.icu, Runalyze, Strava and Wahoo.
 
 ![The Balance window in demo mode, with made-up data](docs/screenshot.png)
 
@@ -18,7 +18,7 @@ Balance is an alternative to the existing Wii Balance Board software for the Mac
 
 ## Install
 
-1. Download **Balance-1.0.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
+1. Download **Balance-1.1.zip** from the [latest release](https://github.com/jeremy75006/wii-balance-mac/releases/latest) and open it.
 2. Move **Balance** to your Applications folder and open it. macOS blocks it the first time, because the app is not notarized by Apple.
 3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only need to do this once.
 4. Allow Bluetooth access when asked.
@@ -40,6 +40,7 @@ You need Apple's command line tools (`xcode-select --install`). Xcode is not req
 
 - Automatic weighing: the weight is saved once you stand still, and the zero is set automatically.
 - Uses the factory calibration stored in the board, with temperature correction.
+- Seven-segment display, like a bathroom scale. Click it to switch to plain digits.
 - History with a 7-day trend, over 1 month, 3 months, 1 year or everything.
 - Asks for confirmation when a weight is far from the previous one.
 - Turns the board off after 3 minutes without use, to save its batteries.
@@ -48,13 +49,33 @@ You need Apple's command line tools (`xcode-select --install`). Xcode is not req
 
 This is not a medical device.
 
-## Garmin Connect (optional)
+## Sending your weight to other services (optional)
 
-Click **Connecter Garmin…** and sign in on Garmin's own page. New measurements are then sent automatically.
+Pick a service in the **Envoyer vers** ("Send to") menu, then click **Connecter** ("Connect"). You can connect several services. New measurements are then sent automatically to each of them.
 
-- Balance puts a FIT file into Garmin Connect's import page, inside its own web view. It does not read or store your email or password. The session lives in the app's cookies, which **Déconnecter** ("Disconnect") clears.
-- A measurement is marked as sent only once Garmin confirms it. Otherwise it stays on your Mac and is sent later.
-- Deleting a measurement in Balance does not delete it from Garmin.
+| Service | How to connect | What is sent |
+| --- | --- | --- |
+| Garmin Connect | Sign in on Garmin's own page | Every measurement |
+| Fitbit (Google Health) | Your own Google Cloud OAuth client, "Desktop app" type | Every measurement |
+| Intervals.icu | Personal API key | The last measurement of each day |
+| Runalyze | Personal API token with `health_metrics_write` | Every measurement |
+| Strava | Your own Strava API application. Strava requires a paid subscription for this | Current weight only |
+| Wahoo | Your own Wahoo developer application, redirect URI `http://127.0.0.1:8723/` | Current weight only |
+| Withings | No connection: Balance creates a CSV file to import on their website | Every measurement |
+
+**Status:** only Garmin Connect has been confirmed with a real account. The others follow each service's documentation (for Runalyze, community examples) and are tested against a fake local server. Reports are welcome in the issues.
+
+- Strava, Wahoo and Google need an application of your own because their secret codes cannot be published in open source code. The app explains the steps.
+- While your Google project is in "Testing" mode, Google asks you to sign in again every 7 days.
+- Keys and tokens are stored in the macOS keychain and only sent to the service they belong to. **Déconnecter** ("Disconnect") erases them from your Mac. You can also revoke the access in the service's own settings.
+- A measurement is marked as sent only once the service confirms it. Otherwise it stays on your Mac and is sent later.
+- Deleting a measurement in Balance does not delete it from the services.
+
+**Not available:** TrainingPeaks and MyFitnessPal only open their interface to approved partners. I found no documented way to send a weight to Polar. Apple Health does not accept data from a Mac app.
+
+### About Garmin
+
+- Balance puts a FIT file into Garmin Connect's import page, inside its own web view. It does not read or store your email or password. The session lives in the app's cookies, which **Déconnecter** clears.
 - This is not an official Garmin integration. It may stop working if the page changes. Check that Garmin's terms allow this use for you.
 
 ## Code
@@ -64,11 +85,16 @@ Click **Connecter Garmin…** and sign in on Garmin's own page. New measurements
 | `src/Core.swift` | Calculations, weighing, CSV file |
 | `src/Board.swift` | Reading the board (IOKit HID) |
 | `src/Pairing.m` | SYNC pairing, through private macOS methods that an update could change |
+| `src/Services.swift` | List of services and the requests they expect |
+| `src/Link.swift` | Common base of all connections |
+| `src/Cloud.swift` | Sending with an API key or OAuth, keychain, Withings file |
 | `src/Fit.swift` | FIT file and record of what was sent |
 | `src/Garmin.swift` | Sending to Garmin Connect |
+| `src/ServicesView.swift` | Service menu and connection window |
+| `src/Digits.swift` | Seven-segment display |
 | `src/App.swift` | Window |
 
-`./tests/envoi.sh` tests the Garmin upload against a fake local server (needs `python3`).
+`./tests/envoi.sh` tests the Garmin upload and `./tests/connexions.sh` the other services, against fake local servers (needs `python3`).
 
 ## Credits
 
@@ -83,4 +109,4 @@ Written with the help of Claude Code.
 
 Free and open source software, under the [GNU GPL, version 2](LICENSE) or any later version.
 
-Not affiliated with Nintendo, Garmin or Apple. Wii and Wii Balance Board are trademarks of Nintendo.
+Not affiliated with Nintendo, Apple, Garmin, Google, Intervals.icu, Runalyze, Strava, Wahoo or Withings. Wii and Wii Balance Board are trademarks of Nintendo.

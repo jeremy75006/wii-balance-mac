@@ -88,4 +88,29 @@ let dup = #"{"detailedImportResult":{"failures":[{"messages":[{"code":202,"conte
 let ko = #"{"detailedImportResult":{"failures":[{"messages":[{"code":1,"content":"Bad file"}]}]}}"#
 check(Reply(status: 201, body: "{}") == .accepted && Reply(status: 409, body: "") == .accepted && Reply(status: 201, body: dup) == .accepted, "envoi accepté ou déjà présent")
 check(Reply(status: 201, body: ko) != .accepted && Reply(status: 500, body: "") != .accepted, "refus de Garmin détecté")
+// Autres services : requêtes, autorisation, réponses.
+let paris = TimeZone(identifier: "Europe/Zurich")!, key = Credential(key: "K", client: "id", secret: "s&=", access: "A", refresh: "R")
+let trio = [Measure(date: Date(timeIntervalSince1970: 1_798_441_200), kg: 71.5), Measure(date: Date(timeIntervalSince1970: 1_798_455_600), kg: 71.9), Measure(date: Date(timeIntervalSince1970: 1_798_527_600), kg: 71.3)]
+func body(_ d: Delivery) -> String { String(decoding: d.request.httpBody ?? Data(), as: UTF8.self) }
+let iv = Service.intervals.deliveries([trio[0], trio[2]], all: trio, key, zone: paris)
+check(iv.count == 1 && body(iv[0]) == #"[{"id":"2026-12-28","weight":71.9},{"id":"2026-12-29","weight":71.3}]"#, "Intervals.icu : dernière mesure de chaque jour \(iv.map(body))")
+check(iv[0].request.value(forHTTPHeaderField: "Authorization") == "Basic QVBJX0tFWTpL", "Intervals.icu : clé")
+let rz = Service.runalyze.deliveries(trio, all: trio, key, zone: paris)
+check(rz.count == 3 && body(rz[0]) == #"{"date_time":"2026-12-28T08:00:00+01:00","weight":71.5}"#, "Runalyze : heure locale \(body(rz[0]))")
+let gg = Service.google.deliveries([trio[0]], all: trio, key, zone: paris)
+check(body(gg[0]) == #"{"weight":{"sampleTime":{"physicalTime":"2026-12-28T08:00:00+01:00","utcOffset":"3600s"},"weightGrams":71500}}"#, "Google Health : grammes et décalage horaire")
+for s in [Service.strava, .wahoo] {
+    let d = s.deliveries([trio[0]], all: trio, key)
+    check(d.count == 1 && body(d[0]) == (s == .strava ? "weight=71.3" : "user%5Bweight%5D=71.3") && d[0].covers == [trio[0]], "\(s.name) : seulement le poids le plus récent")
+}
+check(Service.allCases.allSatisfy { $0.deliveries([], all: trio, key).isEmpty }, "rien à envoyer, aucune requête")
+check(OAuth.challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk") == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM", "PKCE, exemple de la RFC 7636")
+check(OAuth.callback("GET /?state=x&code=a%2Fb HTTP/1.1\r\nHost: y\r\n") == ["state": "x", "code": "a/b"] && OAuth.callback("GET /favicon.ico HTTP/1.1") == nil && OAuth.callback("") == nil, "retour du navigateur")
+let renewed = OAuth.read(Data(#"{"access_token":"B","expires_in":3600}"#.utf8), into: key)
+check(renewed?.access == "B" && renewed?.refresh == "R" && OAuth.read(Data("{}".utf8), into: key) == nil, "renouvellement de l'accès")
+check(Http.form(["a": "s&=+ é"]) == "a=s%26%3D%2B%20%C3%A9", "caractères spéciaux d'un code secret")
+check(Service.google.problem(status: 200, body: Data(#"{"done":true,"error":{"code":3}}"#.utf8)) != nil && Service.google.problem(status: 200, body: Data(#"{"done":true}"#.utf8)) == nil, "Google Health : refus caché dans une réponse 200")
+let many = (0..<600).map { Measure(date: t0 + Double($0) * day, kg: 70) }
+let files = Withings.files(many)
+check(files.count == 3 && files.allSatisfy { $0.split(separator: "\n").count <= 300 } && Withings.files([trio[0]], zone: paris) == ["Date,Weight\n2026-12-28 08:00:00,71.5\n"], "Withings : 300 lignes au plus par fichier")
 print(failures == 0 ? "Tout passe." : "\(failures) échec(s)"); exit(failures == 0 ? 0 : 1)

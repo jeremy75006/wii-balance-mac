@@ -2,40 +2,16 @@
 // Envoi vers Garmin Connect par sa propre page d'import, dans une vue web de l'app.
 // La connexion se fait sur la page de Garmin : l'app ne lit et ne garde ni l'e-mail ni le mot de passe.
 import AppKit
-import Combine
 import WebKit
 
-@MainActor final class Garmin: NSObject, ObservableObject, NSWindowDelegate, WKUIDelegate {
-    enum State: Equatable { case off, connecting, idle, sending, login, failed(String) }
-    @Published private(set) var state = State.off
-    @Published private(set) var ledger = Ledger()
-
-    private let file: URL, page: URL, patience: Double
-    private let measures: () -> [Measure]
-    private var web: WKWebView?, window: NSWindow?, busy = false, again = false, retry: Timer?
+@MainActor final class Garmin: Link, NSWindowDelegate, WKUIDelegate {
+    private let page: URL, patience: Double
+    private var web: WKWebView?, window: NSWindow?, busy = false, again = false
 
     /// `patience` : durée de référence des attentes, raccourcie dans les essais.
     init(file: URL, page: URL = URL(string: "https://connect.garmin.com/app/import-data")!, patience: Double = 1, measures: @escaping () -> [Measure]) {
-        self.file = file; self.page = page; self.patience = patience; self.measures = measures
-        super.init()
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
-        do {
-            ledger = try JSONDecoder().decode(Ledger.self, from: Data(contentsOf: file))
-            state = ledger.enabled ? .idle : .off
-        } catch { state = .failed("Suivi des envois illisible (\(file.lastPathComponent)). Reconnecte Garmin.") }
-        retry = Timer.scheduledTimer(withTimeInterval: 900, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { if let self, case .failed = self.state { self.flush() } }
-        }
-    }
-
-    var pending: Int { ledger.pending(measures()).count }
-    var older: Int { ledger.older(measures()).count }
-
-    private func change(_ edit: (inout Ledger) -> Void) throws {
-        var l = ledger; edit(&l)
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(l).write(to: file, options: .atomic)
-        ledger = l
+        self.page = page; self.patience = patience
+        super.init(.garmin, file: file, measures: measures)
     }
 
     // MARK: actions
@@ -52,7 +28,7 @@ import WebKit
                 switch await probe() {
                 case "ready":
                     busy = false
-                    do { try change { if !$0.enabled { $0.enabled = true; $0.since = min($0.since, Date()) } }; state = .idle }
+                    do { try enable(); state = .idle }
                     catch { state = .failed("Connexion non enregistrée : \(error.localizedDescription)"); return }
                     window?.orderOut(nil); flush(); return
                 case "other":                       // connecté, mais arrivé sur une autre page de Garmin Connect
@@ -65,11 +41,7 @@ import WebKit
         }
     }
 
-    func sendHistory() {
-        do { try change { $0.since = .distantPast }; flush() } catch { state = .failed(error.localizedDescription) }
-    }
-
-    func disconnect() {
+    override func disconnect() {
         guard !busy else { return }
         do { try change { $0.enabled = false; $0.since = .distantFuture } } catch { state = .failed(error.localizedDescription); return }
         web?.stopLoading(); web = nil; window?.close(); window = nil; state = .off
@@ -87,7 +59,7 @@ import WebKit
         window?.makeKeyAndOrderFront(nil)
     }
 
-    func flush() {
+    override func flush() {
         guard !busy else { again = true; return }
         let list = ledger.pending(measures())
         guard !list.isEmpty else { return }
@@ -101,7 +73,7 @@ import WebKit
 
     // MARK: envoi
 
-    private func send(_ list: [Measure]) async -> State {
+    private func send(_ list: [Measure]) async -> LinkState {
         let v = view()
         v.load(URLRequest(url: page))
         var login = 0, waited = 0
